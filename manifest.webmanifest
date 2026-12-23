@@ -1,0 +1,12 @@
+{
+  "name": "AI 단톡방",
+  "short_name": "AI 단톡방",
+  "description": "제미니와 클로드가 한 주제로 대화한다",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#2f5bd8",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
