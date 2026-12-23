@@ -124,11 +124,15 @@
         <button id="pickBtn">작업할 폴더 고르기</button>
         <span class="note" id="folderName" style="margin:0; flex:1; min-width:160px">아직 고르지 않았습니다.</span>
       </div>
+      <div style="margin-top:12px; display:grid; gap:6px">
+        <label style="margin:0; color:var(--text); font-size:14px"><input type="checkbox" id="optCmd"> 명령 실행 허용 (프로그램을 돌려 보고 결과까지 확인)</label>
+        <label style="margin:0; color:var(--text); font-size:14px"><input type="checkbox" id="optOut"> 폴더 밖 작업 허용 (지시가 가리키는 다른 폴더의 파일도 다룸)</label>
+      </div>
       <div class="row">
         <button class="primary" id="execBtn" disabled>이대로 실행</button>
         <button id="execStop" disabled>실행 멈춤</button>
       </div>
-      <div class="note">실행 담당은 고른 폴더 안에서 파일을 읽고, 만들고, 고치는 일만 합니다. 명령 실행, 전화, 예약, 결제, 보내기는 하지 않습니다.</div>
+      <div class="note" id="execNote"></div>
     </div>
     <div class="note" id="execPhone" hidden>실행은 PC의 AI 단톡방 프로그램에서만 됩니다. 폰에서는 회의와 결론 정리까지 합니다.</div>
     <div class="note" id="execMsg" aria-live="polite"></div>
@@ -292,6 +296,8 @@ function setButtons() {
   $('execBtn').disabled = busy || !folder || !$('task').value.trim();
   $('execStop').disabled = !executing;
   $('pickBtn').disabled = executing;
+  $('optCmd').disabled = executing;
+  $('optOut').disabled = executing;
 }
 
 function showStatus() {
@@ -494,6 +500,20 @@ function step(text) {
   el.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
 $('task').addEventListener('input', setButtons);
+function showExecNote() {
+  const cmd = $('optCmd').checked;
+  const out = $('optOut').checked;
+  store.set('optCmd', cmd ? '1' : '');
+  store.set('optOut', out ? '1' : '');
+  $('execNote').textContent = !cmd && !out
+    ? '실행 담당은 고른 폴더 안에서 파일을 읽고, 만들고, 고치는 일만 합니다. 폴더 밖은 아예 건드릴 수 없게 막혀 있습니다.'
+    : '주의: 위 선택을 켜면 폴더 밖을 막던 벽이 없어집니다. 실행 담당에게 규칙으로 지키게 하고 위험해 보이는 동작은 자동으로 걸러지지만, 완전히 막지는 못합니다. 실행할 내용을 한 번 읽어 보고 누르세요. 전화, 예약, 결제, 보내기, 파일 지우기는 어느 경우에도 시키지 않습니다.';
+}
+$('optCmd').checked = store.get('optCmd') === '1';
+$('optOut').checked = store.get('optOut') === '1';
+$('optCmd').onchange = showExecNote;
+$('optOut').onchange = showExecNote;
+showExecNote();
 $('pickBtn').onclick = async () => {
   const res = await desktop.pickFolder();
   if (!res.ok) { $('execMsg').textContent = res.error; return; }
@@ -516,11 +536,12 @@ $('execBtn').onclick = async () => {
     if (ev.kind === 'say') { lastSay = ev.text; bubble('worker', ev.text); }
     else step(ev.text);
   });
-  const res = await desktop.runWorker(`회의 주제:\n${$('topic').value}\n\n회의 결론과 지시:\n${task}`);
+  const res = await desktop.runWorker(`회의 주제:\n${$('topic').value}\n\n회의 결론과 지시:\n${task}`, { allowCommands: $('optCmd').checked, allowOutside: $('optOut').checked });
   desktop.onWorkerEvent(() => {});
   if (res.ok) {
     if (res.value.report && res.value.report !== lastSay) bubble('worker', res.value.report);
     step('실행 끝' + (res.value.cost != null ? ` — 쓴 크레딧 약 $${Number(res.value.cost).toFixed(2)}` : ''));
+    if (res.value.blocked) step(`안전장치가 막은 작업 ${res.value.blocked}건`);
     $('execMsg').textContent = '끝났습니다. 폴더를 열어 결과를 확인하세요.';
   } else {
     bubble('error', res.error);
