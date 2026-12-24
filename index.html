@@ -934,6 +934,15 @@ function receivePhoneResult(text) {
 }
 // 앱 안: 폰 비서가 끝나면 앱이 이 함수를 불러 결과를 바로 넣어 준다.
 window.onPhoneResult = receivePhoneResult;
+// 앱 안: 회의가 도는 동안 앱에 알려, 화면을 끄거나 다른 앱을 써도 끊기지 않게 한다. 끝나면 앱이 알림을 띄운다.
+if (phoneApp && phoneApp.setBusy) {
+  let wasBusy = false;
+  setInterval(() => {
+    if (running === wasBusy) return;
+    wasBusy = running;
+    phoneApp.setBusy(running, running ? '' : summaryText ? '결론이 나왔습니다.' : '회의 차례가 끝났습니다.');
+  }, 500);
+}
 // 앱 안: 다른 앱에서 "공유"로 보낸 글을 자료 칸에 넣는다. 넣기만 하고 회의를 시작하지는 않는다.
 window.onShared = (text) => {
   text = String(text || '').trim().slice(0, 20000);
