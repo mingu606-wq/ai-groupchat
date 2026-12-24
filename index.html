@@ -182,7 +182,7 @@
     </div>
     <div id="execPhone" hidden>
       <div class="row"><button class="primary" id="handBtn">폰 비서에게 넘기기</button></div>
-      <div class="note">위 칸의 내용을 이 폰의 "폰 비서" 앱에 넘깁니다. 폰 화면을 눌러서 할 수 있는 일만 남기고 고친 뒤 넘기세요. 폰 비서는 받은 글을 칸에 채우기만 하고, 거기서 "시키기"를 눌러야 시작합니다. 폴더에서 파일을 만드는 실행은 PC 프로그램에서만 됩니다.</div>
+      <div class="note" id="handNote">위 칸의 내용을 이 폰의 "폰 비서" 앱에 넘깁니다. 폰 화면을 눌러서 할 수 있는 일만 남기고 고친 뒤 넘기세요. 폰 비서는 받은 글을 칸에 채우기만 하고, 거기서 "시키기"를 눌러야 시작합니다. 폴더에서 파일을 만드는 실행은 PC 프로그램에서만 됩니다.</div>
     </div>
     <div class="note" id="execMsg" aria-live="polite"></div>
   </div>
@@ -523,6 +523,7 @@ function showStatus() {
   if (!desktop) $('scanBtn').textContent = config.claudeKey ? '키 다시 가져오기' : 'PC에서 키 가져오기';
   if (phoneApp) {
     // 앱 안에서는 폰 비서에 저장한 키를 같이 쓴다. QR로 옮길 필요가 없다.
+    $('handNote').textContent = '위 칸의 내용을 폰 비서에게 바로 시킵니다. 폰 화면을 눌러서 할 수 있는 일만 남기고 고친 뒤 넘기세요. 누르면 묻지 않고 시작하고, 끝나면 결과가 이 화면으로 돌아옵니다.';
     $('scanBtn').hidden = true;
     $('photoBtn').hidden = true;
     if (!config.claudeKey) $('setupMsg').textContent = '폰 비서 앱 첫 화면에서 클로드 API 키를 저장하면 여기서도 그 키를 씁니다.';
