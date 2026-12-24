@@ -19,7 +19,7 @@
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
-  main { max-width:860px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:14px; }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 0; display:grid; gap:14px; }
   h1 { font-size:20px; margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
   .status { display:flex; flex-wrap:wrap; gap:6px 18px; color:var(--sub); font-size:13px; }
@@ -34,8 +34,26 @@
   button:disabled { opacity:.5; cursor:not-allowed; }
   #chat { display:grid; gap:10px; min-height:120px; }
   .empty { color:var(--sub); text-align:center; padding:28px 0; }
-  .msg { max-width:88%; padding:10px 13px; border-radius:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .msg .who { display:block; font-size:12px; font-weight:700; color:var(--sub); margin-bottom:2px; }
+  .msg { max-width:88%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; position:relative; }
+  .msg .who { display:flex; gap:6px; align-items:center; font-size:12px; font-weight:700; color:var(--sub); margin-bottom:3px; }
+  .msg .who i { font-style:normal; font-weight:400; padding:0 6px; border:1px solid var(--line); border-radius:999px; }
+  .msg .tools { display:flex; gap:6px; margin-top:8px; }
+  .msg .tools button, .steps summary { font-size:12px; }
+  .msg .tools button { padding:3px 10px; }
+  .proposer, .critic { border-left:4px solid var(--acc); border-top-left-radius:4px; }
+  .critic { border-left-color:#d9773c; }
+  .brief.folded .body { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .steps { font-size:13px; color:var(--sub); padding:0 4px; }
+  .steps summary { cursor:pointer; }
+  .steps div { padding:2px 0 0 14px; overflow-wrap:anywhere; }
+  .dock { position:sticky; bottom:0; z-index:5; box-shadow:0 -6px 18px rgba(0,0,0,.08); border-radius:12px 12px 0 0; }
+  .dock .row { margin-top:8px; align-items:center; }
+  #prog { font-size:13px; color:var(--sub); }
+  #prog:empty { display:none; }
+  #prog:empty + .row { margin-top:0; }
+  #prog.on::before { content:""; display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--acc); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  @media (prefers-reduced-motion: reduce) { #prog.on::before { animation:none; } }
   .proposer { background:var(--gem); justify-self:start; }
   .critic { background:var(--cla); justify-self:start; }
   .worker { background:var(--card); border:1px solid var(--line); justify-self:start; max-width:100%; }
@@ -44,7 +62,7 @@
   .summary { background:var(--card); border:2px solid var(--acc); max-width:100%; }
   .brief { background:var(--card); border:1px dashed var(--sub); max-width:100%; }
   .error { background:transparent; border:1px solid var(--err); color:var(--err); max-width:100%; }
-  .typing { opacity:.6; }
+  .typing .body::after { content:" ▍"; opacity:.5; }
   .note { font-size:13px; color:var(--sub); margin-top:8px; }
   [hidden] { display:none !important; }
   @media (max-width:560px) { .grid { grid-template-columns:1fr; } }
@@ -88,7 +106,7 @@
   <div class="card">
     <label for="topic">주제 (풀고 싶은 문제)</label>
     <textarea id="topic" placeholder="예: 사내 게시판 이용률이 낮다. 직원들이 자주 들어오게 하려면?"></textarea>
-    <div class="grid">
+    <div class="grid pre">
       <div>
         <label for="roleP">제안자의 역할 (Sonnet)</label>
         <input type="text" id="roleP" value="아이디어를 내고 구체적인 해결안을 제안한다.">
@@ -98,7 +116,7 @@
         <input type="text" id="roleC" value="제안의 빈틈과 위험, 빠진 경우를 찾아 따지고 더 나은 안을 낸다.">
       </div>
     </div>
-    <div id="srcPc" hidden>
+    <div id="srcPc" class="pre" hidden>
       <div class="row" style="align-items:center">
         <button id="srcBtn">자료 폴더 고르기</button>
         <button id="srcClear" hidden>자료 없이 하기</button>
@@ -110,13 +128,10 @@
       <div style="width:120px">
         <label for="rounds">주고받는 횟수</label>
         <select id="rounds">
-          <option value="1">1번</option><option value="2">2번</option><option value="3" selected>3번</option><option value="4">4번</option><option value="5">5번</option>
+          <option value="1">1번</option><option value="2" selected>2번</option><option value="3">3번</option><option value="4">4번</option><option value="5">5번</option>
         </select>
       </div>
       <button class="primary" id="start">대화 시작</button>
-      <button id="more" disabled>이어서 대화</button>
-      <button id="stop" disabled>멈춤</button>
-      <button id="sum" disabled>결론 정리</button>
       <button id="reset">새 대화</button>
     </div>
   </div>
@@ -147,11 +162,16 @@
     <div class="note" id="execMsg" aria-live="polite"></div>
   </div>
 
-  <div class="card">
-    <label for="say">끼어들기 (적어 두면 다음 차례부터 반영됩니다)</label>
-    <div class="row" style="margin-top:0">
-      <input type="text" id="say" style="flex:1; min-width:180px" placeholder="예: 예산은 없다고 가정해 줘">
+  <div class="card dock">
+    <div id="prog" aria-live="polite"></div>
+    <div class="row">
+      <input type="text" id="say" aria-label="끼어들기" style="flex:1; min-width:180px" placeholder="끼어들기 — 적어 두면 다음 차례부터 반영됩니다">
       <button id="sayBtn">보내기</button>
+    </div>
+    <div class="row">
+      <button id="more" disabled>이어서 대화</button>
+      <button id="stop" disabled>멈춤</button>
+      <button class="primary" id="sum" disabled>결론 정리</button>
     </div>
   </div>
 </main>
@@ -169,6 +189,7 @@ const SEATS = {
   critic: { name: '반대자', model: 'claude-opus-5-6', alias: 'opus', label: 'Opus' },
   scribe: { name: '서기', model: 'claude-haiku-5-5', alias: 'haiku', label: 'Haiku' },
 };
+const CHIPS = { proposer: 'Sonnet', critic: 'Opus', summary: 'Haiku' };
 const NAMES = { proposer: '제안자', critic: '반대자', user: '나', brief: '지금 상태 (폴더를 읽고 정리)', summary: '결론 정리 (서기)', worker: '실행 담당', error: '문제 발생' };
 const SPEAKERS = { proposer: '제안자', critic: '반대자', user: '사용자' };
 
@@ -205,8 +226,10 @@ async function saveKey(who, key) {
 }
 
 // ── 말 걸기 ─────────────────────────────────────────────────
-async function callClaudeApi(system, prompt, seat, maxTokens) {
+let aborter = null;
+async function callClaudeApi(system, prompt, seat, maxTokens, onText) {
   let res;
+  aborter = new AbortController();
   try {
     res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -216,24 +239,53 @@ async function callClaudeApi(system, prompt, seat, maxTokens) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true', // 브라우저에서 직접 부르려면 필요하다
       },
-      body: JSON.stringify({ model: seat.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] }),
+      signal: aborter.signal,
+      body: JSON.stringify({ model: seat.model, max_tokens: maxTokens, stream: true, system, messages: [{ role: 'user', content: prompt }] }),
     });
-  } catch {
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('멈췄습니다.');
     throw new Error('클로드에 연결하지 못했습니다. 인터넷 연결을 확인하세요.');
   }
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error('클로드 API 키가 맞지 않습니다. "연결 설정"에서 키를 다시 넣어 주세요.');
     if (res.status === 429) throw new Error('클로드 사용 한도에 걸렸습니다. 1분쯤 뒤에 다시 해보세요.');
     throw new Error(`클로드 오류 (${res.status}, ${seat.label}): ${data.error?.message || '알 수 없는 오류'}`);
   }
-  const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+  // 답이 써지는 대로 조금씩 받는다(스트리밍). 다 끝날 때까지 기다리지 않고 바로 보여 준다.
+  let text = '';
+  let stopReason = '';
+  let buf = '';
+  const dec = new TextDecoder();
+  const reader = res.body.getReader();
+  const onLine = (line) => {
+    if (!line.startsWith('data:')) return;
+    let ev;
+    try { ev = JSON.parse(line.slice(5)); } catch { return; }
+    if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { text += ev.delta.text; if (onText) onText(text); }
+    else if (ev.type === 'message_delta' && ev.delta?.stop_reason) stopReason = ev.delta.stop_reason;
+    else if (ev.type === 'error') throw new Error(`클로드 오류 (${seat.label}): ${ev.error?.message || '알 수 없는 오류'}`);
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('멈췄습니다.');
+    if (/^클로드 오류/.test(e.message)) throw e;
+    throw new Error('답을 받는 중에 연결이 끊겼습니다. 다시 해보세요.');
+  }
+  text = text.trim();
   if (!text) throw new Error(`${seat.name}가 빈 답을 보냈습니다.`);
-  return data.stop_reason === 'max_tokens' ? text + '\n\n(글이 너무 길어 여기서 끊겼습니다.)' : text;
+  return stopReason === 'max_tokens' ? text + '\n\n(글이 너무 길어 여기서 끊겼습니다.)' : text;
 }
 
-async function callClaude(system, prompt, seat, maxTokens = 1500) {
-  if (config.claudeKey) return callClaudeApi(system, prompt, seat, maxTokens);
+async function callClaude(system, prompt, seat, maxTokens = 1500, onText) {
+  if (config.claudeKey) return callClaudeApi(system, prompt, seat, maxTokens, onText);
   if (!desktop) throw new Error('클로드 API 키가 없습니다. PC 프로그램에 클로드 API 키를 저장한 뒤 "연결 설정"에서 가져오세요.');
   const res = await desktop.claudeCli(system, prompt, seat.alias);
   if (!res.ok) throw new Error(res.error);
@@ -296,10 +348,10 @@ function askBriefing() {
   ].join('\n'), `회의 주제:\n${$('topic').value}\n\n이 폴더를 읽고 "지금 상태"를 정리해라.`, 'sonnet');
 }
 
-function ask(speaker, mode) {
+function ask(speaker, mode, onText) {
   const { system, prompt } = buildPrompt(speaker, mode);
   if (!mode && speaker === 'critic' && filesOn()) return askReader(system, prompt, SEATS.critic.alias);
-  return mode === 'summary' ? callClaude(system, prompt, SEATS.scribe, 6000) : callClaude(system, prompt, SEATS[speaker]);
+  return mode === 'summary' ? callClaude(system, prompt, SEATS.scribe, 6000, onText) : callClaude(system, prompt, SEATS[speaker], 1500, onText);
 }
 
 // ── 화면 ────────────────────────────────────────────────────
@@ -312,12 +364,41 @@ function bubble(kind, text) {
   const who = document.createElement('span');
   who.className = 'who';
   who.textContent = NAMES[kind];
+  if (CHIPS[kind]) who.append(Object.assign(document.createElement('i'), { textContent: CHIPS[kind] }));
   const body = document.createElement('span');
+  body.className = 'body';
   body.textContent = text;
   el.append(who, body);
   chat.append(el);
-  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  follow(el, true);
   return { el, body };
+}
+
+/** 화면 맨 아래를 보고 있을 때만 새 글을 따라 내려간다. 위로 올려 읽는 중이면 건드리지 않는다. */
+function follow(el, force) {
+  const nearEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 260;
+  if (force || nearEnd) el.scrollIntoView({ block: 'end' });
+}
+
+/** 말풍선 아래에 작은 버튼을 단다. */
+function addTool(b, label, fn) {
+  let bar = b.el.querySelector('.tools');
+  if (!bar) { bar = Object.assign(document.createElement('div'), { className: 'tools' }); b.el.append(bar); }
+  const btn = Object.assign(document.createElement('button'), { textContent: label });
+  btn.onclick = () => fn(btn);
+  bar.append(btn);
+}
+function addCopy(b) {
+  addTool(b, '복사', async (btn) => {
+    try { await navigator.clipboard.writeText(b.body.textContent); btn.textContent = '복사됨'; }
+    catch { btn.textContent = '복사 못 함'; }
+    setTimeout(() => { btn.textContent = '복사'; }, 1500);
+  });
+}
+
+function progress(text) {
+  $('prog').textContent = text || '';
+  $('prog').classList.toggle('on', Boolean(text));
 }
 
 function setButtons() {
@@ -329,6 +410,7 @@ function setButtons() {
   $('sum').disabled = busy || !has;
   $('reset').disabled = executing;
   $('topic').disabled = has;
+  for (const el of document.querySelectorAll('.pre')) el.style.display = has || running ? 'none' : '';
   $('execBtn').disabled = busy || !folder || !$('task').value.trim();
   $('execStop').disabled = !executing;
   $('pickBtn').disabled = executing;
@@ -349,19 +431,20 @@ function showStatus() {
   if (!desktop) $('scanBtn').textContent = config.claudeKey ? '키 다시 가져오기' : 'PC에서 키 가져오기';
 }
 
-async function speak(speaker) {
-  const b = bubble(speaker, '입력 중…');
+async function speak(speaker, note) {
+  const reading = speaker === 'critic' && filesOn();
+  progress(`${NAMES[speaker]}가 ${reading ? '파일을 열어 보며 ' : ''}쓰는 중${note ? ' · ' + note : ''}`);
+  const b = bubble(speaker, reading ? '파일을 확인하는 중…' : '');
   b.el.classList.add('typing');
   try {
-    const text = await ask(speaker);
+    const text = await ask(speaker, undefined, (t) => { b.body.textContent = t; follow(b.el); });
     b.body.textContent = text;
     b.el.classList.remove('typing');
-    $('chat').append(b.el); // 살펴본 파일 목록이 있으면 그 아래로 내린다
     history.push({ who: speaker, text });
     return true;
   } catch (e) {
     b.el.remove();
-    bubble('error', e.message);
+    if (running) bubble('error', e.message); // 사용자가 멈춘 것이면 조용히 지운다
     return false;
   }
 }
@@ -371,32 +454,36 @@ async function run() {
   running = true;
   setButtons();
   if (filesOn() && !briefing && history.length === 0) {
-    const b = bubble('brief', '폴더를 읽는 중… (1~2분 걸릴 수 있습니다)');
+    progress('회의 전에 폴더를 읽는 중 (1~2분)');
+    const b = bubble('brief', '폴더를 읽는 중…');
     b.el.classList.add('typing');
     try {
       briefing = await askBriefing();
       b.body.textContent = briefing;
       b.el.classList.remove('typing');
-      $('chat').append(b.el); // 살펴본 파일 목록 아래로 내린다
+      b.el.classList.add('folded');
+      addTool(b, '펼치기', (btn) => { btn.textContent = b.el.classList.toggle('folded') ? '펼치기' : '접기'; });
     } catch (e) {
       b.el.remove();
-      bubble('error', '폴더를 읽지 못해 자료 없이 진행합니다: ' + e.message);
+      if (running) bubble('error', '폴더를 읽지 못해 자료 없이 진행합니다: ' + e.message);
     }
   }
   const rounds = Number($('rounds').value);
   loop: for (let i = 0; i < rounds; i++) {
     for (const speaker of ['proposer', 'critic']) {
       if (!running) break loop;
-      if (!(await speak(speaker))) break loop;
+      if (!(await speak(speaker, `${i + 1}/${rounds}번째`))) break loop;
     }
   }
   running = false;
+  progress('');
   setButtons();
 }
 
 $('start').onclick = run;
 $('more').onclick = run;
-$('stop').onclick = () => { running = false; $('stop').disabled = true; if (desktop) desktop.stopWorker(); };
+$('stop').onclick = () => { running = false; $('stop').disabled = true; if (aborter) aborter.abort(); if (desktop) desktop.stopWorker(); };
+$('topic').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey && !$('start').disabled) run(); });
 $('reset').onclick = () => {
   running = false;
   history = [];
@@ -410,18 +497,23 @@ $('reset').onclick = () => {
 $('sum').onclick = async () => {
   running = true;
   setButtons();
-  const b = bubble('summary', '정리 중…');
+  progress('서기가 결론을 정리하는 중');
+  const b = bubble('summary', '');
+  b.el.classList.add('typing');
   try {
-    const text = await ask('scribe', 'summary');
+    const text = await ask('scribe', 'summary', (t) => { b.body.textContent = t; follow(b.el); });
     b.body.textContent = text;
+    b.el.classList.remove('typing');
+    addCopy(b);
     $('task').value = text;
     $('execCard').hidden = false;
     $('execMsg').textContent = '';
   } catch (e) {
     b.el.remove();
-    bubble('error', e.message);
+    if (running) bubble('error', e.message);
   }
   running = false;
+  progress('');
   setButtons();
 };
 function say() {
@@ -547,10 +639,21 @@ $('scanBtn').onclick = async () => {
 };
 
 // ── PC: 결론 실행 ───────────────────────────────────────────
+/** 진행 기록(살펴본 파일 등)은 한 줄로 접어 둔다. 눌러서 펼치면 하나씩 보인다. */
 function step(text) {
-  const el = Object.assign(document.createElement('div'), { className: 'step', textContent: text });
-  $('chat').append(el);
-  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  const chat = $('chat');
+  let box = chat.lastElementChild;
+  if (box && box.classList.contains('typing')) box = box.previousElementSibling; // 쓰는 중인 말풍선 위에 모은다
+  if (!box || !box.classList.contains('steps')) {
+    box = Object.assign(document.createElement('details'), { className: 'steps' });
+    box.append(document.createElement('summary'));
+    const typing = chat.lastElementChild && chat.lastElementChild.classList.contains('typing') ? chat.lastElementChild : null;
+    chat.insertBefore(box, typing);
+  }
+  box.append(Object.assign(document.createElement('div'), { textContent: text }));
+  const n = box.children.length - 1;
+  box.firstElementChild.textContent = n > 1 ? `${text} (진행 기록 ${n}줄, 눌러서 보기)` : text;
+  follow(box);
 }
 $('task').addEventListener('input', setButtons);
 function showExecNote() {
