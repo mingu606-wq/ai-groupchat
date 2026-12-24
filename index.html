@@ -208,6 +208,8 @@
 //    화면에서 키를 보거나 고칠 수 없다. 회의와 결론 정리까지만 한다.
 const $ = (id) => document.getElementById(id);
 const desktop = window.api || null;
+// 폰 비서 앱 안에 들어 있을 때만 있다. 키를 앱에서 받아 쓰고, 폰 비서에게 일을 바로 넘기고 결과를 바로 받는다.
+const phoneApp = window.AndroidBridge || null;
 // 회의 자리. 모델을 서로 다르게 둬서 같은 말만 주고받지 않게 한다.
 const SEATS = {
   proposer: { name: '제안자', model: 'claude-sonnet-5-6', alias: 'sonnet', label: 'Sonnet' },
@@ -255,7 +257,7 @@ async function loadConfig() {
     if (!res.ok) throw new Error(res.error);
     config = res.value;
   } else {
-    config.claudeKey = store.get('claudeKey');
+    config.claudeKey = phoneApp ? String(phoneApp.getKey() || '') : store.get('claudeKey');
   }
 }
 
@@ -519,6 +521,12 @@ function showStatus() {
   }
   if (!config.claudeKey) $('setup').open = true;
   if (!desktop) $('scanBtn').textContent = config.claudeKey ? '키 다시 가져오기' : 'PC에서 키 가져오기';
+  if (phoneApp) {
+    // 앱 안에서는 폰 비서에 저장한 키를 같이 쓴다. QR로 옮길 필요가 없다.
+    $('scanBtn').hidden = true;
+    $('photoBtn').hidden = true;
+    if (!config.claudeKey) $('setupMsg').textContent = '폰 비서 앱 첫 화면에서 클로드 API 키를 저장하면 여기서도 그 키를 씁니다.';
+  }
 }
 
 /** 마지막 발언에만 "다시 말해"를 단다. 누르면 그 말을 지우고 같은 사람에게 새로 받는다. */
@@ -907,7 +915,10 @@ function takePhoneResult() {
   let text = '';
   try { text = decodeURIComponent(location.hash.slice(7)); } catch { text = ''; }
   window.history.replaceState(null, '', location.pathname + location.search);
-  text = text.trim().slice(0, 3000);
+  receivePhoneResult(text);
+}
+function receivePhoneResult(text) {
+  text = String(text || '').trim().slice(0, 3000);
   if (!text) return;
   if (history.length) {
     // 회의 중이면 끼어들기 칸에 넣어 둔다. "보내기"를 눌러야 회의에 들어간다.
@@ -920,6 +931,17 @@ function takePhoneResult() {
     $('setupMsg').textContent = '폰 비서의 결과를 "자료 붙여 넣기" 칸에 넣었습니다. 주제를 적고 "대화 시작"을 누르세요.';
   }
 }
+// 앱 안: 폰 비서가 끝나면 앱이 이 함수를 불러 결과를 바로 넣어 준다.
+window.onPhoneResult = receivePhoneResult;
+// 앱 안: 다른 앱에서 "공유"로 보낸 글을 자료 칸에 넣는다. 넣기만 하고 회의를 시작하지는 않는다.
+window.onShared = (text) => {
+  text = String(text || '').trim().slice(0, 20000);
+  if (!text) return;
+  const box = $('material');
+  box.value = (box.value.trim() ? box.value.trim() + '\n\n' : '') + text;
+  box.scrollIntoView({ block: 'center' });
+  $('setupMsg').textContent = '공유받은 내용을 "자료 붙여 넣기" 칸에 넣었습니다. 주제를 적고 "대화 시작"을 누르세요.';
+};
 addEventListener('hashchange', takePhoneResult);
 takePhoneResult();
 
@@ -985,6 +1007,12 @@ $('handBtn').onclick = () => {
   const text = $('task').value.trim().slice(0, 2000);
   if (!text) { $('execMsg').textContent = '넘길 내용이 비어 있습니다.'; return; }
   $('execMsg').textContent = '';
+  if (phoneApp) {
+    // 앱 안에서는 주소로 넘기지 않고 폰 비서에게 바로 시킨다. 끝나면 결과가 이 화면으로 돌아온다.
+    const why = String(phoneApp.runTask(text) || '');
+    $('execMsg').textContent = why || '폰 비서가 시작했습니다. 끝나면 결과가 여기로 돌아옵니다.';
+    return;
+  }
   const timer = setTimeout(() => { $('execMsg').textContent = '폰 비서가 열리지 않았습니다. 이 폰에 폰 비서 앱(최신 판)이 깔려 있는지 확인하세요. 안드로이드 폰에서만 됩니다.'; }, 2500);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); }, { once: true });
   location.href = 'aigc-phone://task?text=' + encodeURIComponent(text);
