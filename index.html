@@ -130,7 +130,7 @@
       <textarea id="material" style="min-height:56px" placeholder="예: 지금 상태 설명, 표, 메모 등"></textarea>
     </div>
     <div class="pre" style="margin-top:10px; display:grid; gap:6px">
-      <label style="margin:0; color:var(--text); font-size:14px"><input type="checkbox" id="optWeb"> 인터넷도 찾아보기 (반대자가 검색. 자료 폴더를 고르면 반대자는 파일을 보고 제안자가 검색. 검색 한 번에 약 $0.01)</label>
+      <label style="margin:0; color:var(--text); font-size:14px"><input type="checkbox" id="optWeb"> 인터넷도 찾아보기 (반대자가 검색. 자료 폴더를 고르면 반대자는 파일을 보고 제안자가 검색. 한 차례에 검색 1번. 검색 값 약 $0.01에 찾은 글을 읽는 값이 더 든다)</label>
       <label style="margin:0; color:var(--text); font-size:14px"><input type="checkbox" id="optFast"> 빠른 모드 (반대자도 Sonnet — 빠르고 싸지만 덜 꼼꼼함)</label>
     </div>
     <div id="srcPc" class="pre" hidden>
@@ -284,7 +284,7 @@ async function callClaudeApi(system, prompt, seat, maxTokens, onText, web) {
       signal: aborter.signal,
       body: JSON.stringify({
         model: seat.model, max_tokens: maxTokens, stream: true, system, messages: [{ role: 'user', content: prompt }],
-        ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }] } : {}),
+        ...(web ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }] } : {}),
       }),
     });
   } catch (e) {
