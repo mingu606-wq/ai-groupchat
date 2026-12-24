@@ -468,6 +468,7 @@ function setButtons() {
   $('sum').disabled = busy || !has;
   $('reset').disabled = executing;
   $('topic').disabled = has;
+  document.querySelector('.dock').hidden = !has && !running; // 대화 전에는 아래 조작 줄을 숨긴다(폰에서 화면을 많이 가린다)
   for (const el of document.querySelectorAll('.pre')) el.style.display = has || running ? 'none' : '';
   $('execBtn').disabled = busy || !folder || !$('task').value.trim();
   $('execStop').disabled = !executing;
