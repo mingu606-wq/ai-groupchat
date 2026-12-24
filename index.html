@@ -95,7 +95,12 @@
         </div>
       </div>
       <div id="phoneKeys" hidden>
-        <div class="row"><button class="primary" id="scanBtn">PC에서 키 가져오기</button></div>
+        <div class="row">
+          <button class="primary" id="scanBtn">PC에서 키 가져오기</button>
+          <button id="photoBtn">사진으로 찍어 가져오기</button>
+          <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+        </div>
+        <div class="note">카메라 허용이 안 될 때는 "사진으로 찍어 가져오기"를 누르세요. 폰의 카메라 앱이 열리면 PC 화면의 QR을 찍으면 됩니다. 사진은 이 폰 안에서만 읽고 어디에도 보내지 않습니다.</div>
         <div id="scanBox" hidden style="margin-top:12px">
           <video id="cam" playsinline muted style="width:100%; max-height:60vh; border-radius:8px; background:#000"></video>
           <div class="note">PC 프로그램의 "연결 설정 → 폰으로 키 옮기기"에 뜬 QR을 화면에 비추세요.</div>
@@ -836,6 +841,37 @@ $('scanBtn').onclick = async () => {
     const text = decodeImage(ctx.getImageData(0, 0, canvas.width, canvas.height));
     if (text && importKeys(text)) stopScan();
   }, 250);
+};
+
+// 카메라 허용이 막힐 때: 폰의 카메라 앱으로 QR 사진을 찍어 그 사진에서 읽는다(브라우저 카메라 권한이 필요 없다).
+$('photoBtn').onclick = () => { $('setupMsg').textContent = ''; $('photoIn').value = ''; $('photoIn').click(); };
+$('photoIn').onchange = async () => {
+  const file = $('photoIn').files[0];
+  if (!file) return;
+  $('setupMsg').textContent = '사진에서 QR을 찾는 중…';
+  try {
+    await loadJsQR();
+    const bmp = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let text = '';
+    // 큰 사진은 줄여서 읽는다. 한 크기로 못 찾으면 다른 크기로 다시 본다.
+    for (const max of [1200, 2000, 800]) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      canvas.width = Math.round(bmp.width * k);
+      canvas.height = Math.round(bmp.height * k);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      text = decodeImage(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      if (text) break;
+    }
+    canvas.width = canvas.height = 0; // 키가 찍힌 사진을 메모리에 남기지 않는다
+    if (bmp.close) bmp.close();
+    if (!text) $('setupMsg').textContent = '사진에서 QR을 찾지 못했습니다. QR이 화면 가득 또렷하게 나오도록 다시 찍어 주세요.';
+    else if (!importKeys(text)) $('setupMsg').textContent = '이 QR은 AI 단톡방의 키 QR이 아닙니다. PC 프로그램의 "폰으로 키 옮기기"로 띄운 QR을 찍어 주세요.';
+  } catch (e) {
+    $('setupMsg').textContent = e.message || '사진을 읽지 못했습니다.';
+  }
+  $('photoIn').value = '';
 };
 
 // ── PC: 결론 실행 ───────────────────────────────────────────
