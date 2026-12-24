@@ -978,6 +978,7 @@ if (desktop) {
   $('phoneKeys').hidden = false;
   $('where').textContent = '키는 PC 화면의 QR을 찍어서만 들어오고, 이 기기의 이 브라우저 안에만 저장됩니다. 여기서는 키를 보거나 고칠 수 없습니다.';
 }
+setButtons();
 loadConfig().then(showStatus).catch((e) => { $('status').textContent = e.message; });
 </script>
 </body>
