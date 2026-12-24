@@ -212,9 +212,10 @@ const desktop = window.api || null;
 const SEATS = {
   proposer: { name: '제안자', model: 'claude-sonnet-5-6', alias: 'sonnet', label: 'Sonnet' },
   critic: { name: '반대자', model: 'claude-opus-5-6', alias: 'opus', label: 'Opus' },
-  scribe: { name: '서기', model: 'claude-haiku-5-5', alias: 'haiku', label: 'Haiku' },
+  // 결론 정리는 긴 회의를 끝까지 빠짐없이 옮겨야 해서 가장 가벼운 모델로는 중간에 막힌다. Sonnet이 맡는다.
+  scribe: { name: '서기', model: 'claude-sonnet-5-6', alias: 'sonnet', label: 'Sonnet' },
 };
-const CHIPS = { proposer: 'Sonnet', critic: 'Opus', summary: 'Haiku' };
+const CHIPS = { proposer: 'Sonnet', critic: 'Opus', summary: 'Sonnet' };
 const NAMES = { proposer: '제안자', critic: '반대자', user: '나', brief: '지금 상태 (폴더를 읽고 정리)', summary: '결론 정리 (서기)', worker: '실행 담당', error: '문제 발생' };
 const SPEAKERS = { proposer: '제안자', critic: '반대자', user: '사용자' };
 
@@ -414,7 +415,7 @@ function askBriefing() {
 function ask(speaker, mode, onText) {
   const { system, prompt } = buildPrompt(speaker, mode);
   if (!mode && speaker === 'critic' && filesOn()) return askReader(system, prompt, seatOf('critic').alias);
-  return mode === 'summary' ? callClaude(system, prompt, SEATS.scribe, 6000, onText) : callClaude(system, prompt, seatOf(speaker), 1500, onText, webFor(speaker));
+  return mode === 'summary' ? callClaude(system, prompt, SEATS.scribe, 12000, onText) : callClaude(system, prompt, seatOf(speaker), 1500, onText, webFor(speaker));
 }
 
 // ── 화면 ────────────────────────────────────────────────────
