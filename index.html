@@ -393,9 +393,9 @@ const webFor = (speaker) => webOn() && speaker === (filesOn() ? 'proposer' : 'cr
 const filesOn = () => Boolean(desktop && useFiles && folder && config.claudeKey);
 
 /** 고른 폴더를 읽기만 하는 담당에게 묻는다. 살펴본 파일은 작은 글로 보여 준다. */
-async function askReader(system, prompt, model, web) {
+async function askReader(system, prompt, model, web, memoId, memoResume) {
   desktop.onWorkerEvent((ev) => { if (ev.kind === 'look') step(ev.text); });
-  const res = await desktop.runReader(system, prompt, model, web);
+  const res = await desktop.runReader(system, prompt, model, web, memoId, memoResume);
   desktop.onWorkerEvent(() => {});
   if (!res.ok) throw new Error(res.error);
   if (!res.value.report) throw new Error('빈 답을 받았습니다.');
@@ -412,9 +412,32 @@ function askBriefing() {
   ].join('\n'), `회의 주제:\n${$('topic').value}\n\n이 폴더를 읽고 "지금 상태"를 정리해라.`, 'sonnet');
 }
 
+// 반대자가 파일을 한 번 읽었으면 다음 차례에는 그 기억을 이어 쓴다. 매번 같은 파일을 처음부터 다시 읽으면 그만큼 돈이 또 든다.
+let criticMemo = null; // { id, seen, key }
+async function askCriticWithFiles(system, prompt) {
+  const me = SPEAKERS.critic;
+  const key = system + '\n' + folder;
+  if (criticMemo && criticMemo.key === key && history.length > criticMemo.seen) {
+    const fresh = history.slice(criticMemo.seen).filter((h) => h.who !== 'critic');
+    const news = fresh.map((h) => `[${SPEAKERS[h.who] || h.who}] ${h.text}`).join('\n\n');
+    try {
+      const text = await askReader(system, `네가 말한 뒤에 나온 말:\n${news}\n\n이제 ${me}인 네 차례다. 앞에서 읽은 파일은 다시 읽지 않는다. 새로 확인할 것이 있을 때만 그 파일을 찾아본다. 네 말만 써라.`, seatOf('critic').alias, false, criticMemo.id, true);
+      criticMemo.seen = history.length;
+      return text;
+    } catch (e) {
+      if (!running) throw e; // 사용자가 멈춘 것
+      criticMemo = null; // 이어 가지 못하면 처음부터 다시 읽는다
+    }
+  }
+  const memo = { id: crypto.randomUUID(), seen: history.length, key };
+  const text = await askReader(system, prompt, seatOf('critic').alias, false, memo.id, false);
+  criticMemo = memo;
+  return text;
+}
+
 function ask(speaker, mode, onText) {
   const { system, prompt } = buildPrompt(speaker, mode);
-  if (!mode && speaker === 'critic' && filesOn()) return askReader(system, prompt, seatOf('critic').alias);
+  if (!mode && speaker === 'critic' && filesOn()) return askCriticWithFiles(system, prompt);
   return mode === 'summary' ? callClaude(system, prompt, SEATS.scribe, 12000, onText) : callClaude(system, prompt, seatOf(speaker), 1500, onText, webFor(speaker));
 }
 
@@ -579,6 +602,7 @@ $('reset').onclick = () => {
   running = false;
   history = [];
   briefing = '';
+  criticMemo = null;
   summaryText = '';
   sessionId = '';
   spent = 0;
