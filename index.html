@@ -175,7 +175,10 @@
       </div>
       <div class="note" id="execNote"></div>
     </div>
-    <div class="note" id="execPhone" hidden>실행은 PC의 AI 단톡방 프로그램에서만 됩니다. 폰에서는 회의와 결론 정리까지 합니다.</div>
+    <div id="execPhone" hidden>
+      <div class="row"><button class="primary" id="handBtn">폰 비서에게 넘기기</button></div>
+      <div class="note">위 칸의 내용을 이 폰의 "폰 비서" 앱에 넘깁니다. 폰 화면을 눌러서 할 수 있는 일만 남기고 고친 뒤 넘기세요. 폰 비서는 받은 글을 칸에 채우기만 하고, 거기서 "시키기"를 눌러야 시작합니다. 폴더에서 파일을 만드는 실행은 PC 프로그램에서만 됩니다.</div>
+    </div>
     <div class="note" id="execMsg" aria-live="polite"></div>
   </div>
 
@@ -644,14 +647,15 @@ function showPicks(text) {
   const head = lines.slice(0, at).join('\n').trim();
   const fill = () => {
     const picked = [...box.querySelectorAll('input:checked')].map((c) => '- ' + items[Number(c.value)].text);
-    $('task').value = picked.length ? `${head}\n\n이번에 실행할 일 (이것만 한다)\n${picked.join('\n')}` : '';
+    // PC의 실행 담당에게는 결론 전체를 배경으로 주고, 폰 비서에게는 고른 일만 짧게 준다.
+    $('task').value = !picked.length ? '' : desktop ? `${head}\n\n이번에 실행할 일 (이것만 한다)\n${picked.join('\n')}` : picked.map((p) => p.slice(2)).join('\n');
     setButtons();
   };
   let shown = null;
   items.forEach((it, i) => {
     if (it.group !== shown) { shown = it.group; if (shown) box.append(Object.assign(document.createElement('div'), { className: 'grp', textContent: shown })); }
     const lab = document.createElement('label');
-    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: String(i), checked: !/사람/.test(it.group) });
+    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: String(i), checked: desktop ? !/사람/.test(it.group) : false });
     cb.onchange = fill;
     lab.append(cb, Object.assign(document.createElement('span'), { textContent: it.text }));
     box.append(lab);
@@ -890,6 +894,15 @@ async function pick(msgId, forMeeting) {
 $('pickBtn').onclick = () => pick('execMsg', false);
 $('srcBtn').onclick = () => pick('srcNote', true);
 $('srcClear').onclick = () => { useFiles = false; showFolder(); };
+// 폰: 결론을 "폰 비서" 앱으로 넘긴다. 앱이 없으면 아무 일도 일어나지 않으므로 잠시 뒤 안내한다.
+$('handBtn').onclick = () => {
+  const text = $('task').value.trim().slice(0, 2000);
+  if (!text) { $('execMsg').textContent = '넘길 내용이 비어 있습니다.'; return; }
+  $('execMsg').textContent = '';
+  const timer = setTimeout(() => { $('execMsg').textContent = '폰 비서가 열리지 않았습니다. 이 폰에 폰 비서 앱(최신 판)이 깔려 있는지 확인하세요. 안드로이드 폰에서만 됩니다.'; }, 2500);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); }, { once: true });
+  location.href = 'aigc-phone://task?text=' + encodeURIComponent(text);
+};
 $('execStop').onclick = () => { $('execStop').disabled = true; desktop.stopWorker(); };
 $('execBtn').onclick = async () => {
   const task = $('task').value.trim();
